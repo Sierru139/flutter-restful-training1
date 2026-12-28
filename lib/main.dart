@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'screens/post_list_screen.dart';
+import 'screens/province_list_screen.dart';
 import 'services/api_service.dart';
 
 void main() {
@@ -14,7 +14,7 @@ class RestfulApiLabApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'RESTful API Lab',
+      title: 'Wilayah Provinsi API Lab',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
@@ -30,7 +30,7 @@ class RestfulApiLabApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: PostListScreen(apiService: apiService),
+      home: ProvinceListScreen(apiService: apiService),
     );
   }
 }

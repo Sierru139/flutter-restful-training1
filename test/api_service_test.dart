@@ -2,110 +2,103 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:restful_api_lab/models/post.dart';
 import 'package:restful_api_lab/services/api_service.dart';
 
 void main() {
-  group('ApiService CRUD Operations', () {
-    test('fetchPosts returns List<Post> on HTTP 200 and logs request', () async {
+  group('Province ApiService GET', () {
+    test('fetchProvinces requests province list and parses its data envelope',
+        () async {
       final mockClient = MockClient((request) async {
         expect(request.method, 'GET');
-        expect(request.url.path, '/posts');
+        expect(request.url.path, '/api/v1/wilayah/provinsi');
+        expect(request.url.queryParameters, {'page': '1', 'per_page': '100'});
+        expect(request.headers['x-api-key'], 'test-api-key');
+        expect(request.headers['accept'], 'application/json');
         return http.Response(
-          jsonEncode([
-            {'id': 1, 'userId': 1, 'title': 'Post 1', 'body': 'Body 1'},
-            {'id': 2, 'userId': 1, 'title': 'Post 2', 'body': 'Body 2'},
-          ]),
+          jsonEncode({
+            'data': [
+              {
+                'id': '32',
+                'code': '32',
+                'name': 'JAWA BARAT',
+                'alt_name': 'Jawa Barat',
+                'lat': -6.914744,
+                'lng': 107.609811,
+                'is_active': 1,
+              },
+              {
+                'id': '31',
+                'code': '31',
+                'name': 'DKI JAKARTA',
+                'alt_name': 'DKI Jakarta',
+                'lat': -6.2,
+                'lng': 106.8,
+                'is_active': 1,
+              },
+            ],
+            'meta': {
+              'total': 38,
+              'page': 1,
+              'per_page': 100,
+              'total_pages': 1,
+            },
+          }),
           200,
         );
       });
+      final api = ApiService(
+        client: mockClient,
+        apiKey: 'test-api-key',
+        useBackgroundIsolate: false,
+      );
 
-      final api = ApiService(client: mockClient, useBackgroundIsolate: false);
-      final posts = await api.fetchPosts(limit: 2);
+      final provinces = await api.fetchProvinces();
 
-      expect(posts, hasLength(2));
-      expect(posts.first.title, 'Post 1');
-      expect(api.logs, hasLength(1));
-      expect(api.logs.first.method, 'GET');
-      expect(api.logs.first.statusCode, 200);
+      expect(provinces, hasLength(2));
+      expect(provinces.first.name, 'JAWA BARAT');
+      expect(provinces.first.alternateName, 'Jawa Barat');
+      expect(provinces.first.latitude, -6.914744);
+      expect(provinces.first.longitude, 107.609811);
+      expect(api.logs.single.method, 'GET');
+      expect(api.logs.single.statusCode, 200);
     });
 
-    test('fetchPosts throws ApiException on HTTP 500', () async {
+    test('fetchProvinces reports missing or invalid API key', () async {
       final mockClient = MockClient(
-        (_) async => http.Response('Internal Server Error', 500),
-      );
-      final api = ApiService(client: mockClient, useBackgroundIsolate: false);
-
-      expect(
-        () => api.fetchPosts(),
-        throwsA(
-          isA<ApiException>().having((e) => e.statusCode, 'statusCode', 500),
+        (_) async => http.Response(
+          jsonEncode({
+            'error': {'message': 'Unauthorized'},
+          }),
+          401,
         ),
       );
-    });
-
-    test('createPost sends POST payload and parses HTTP 201 response', () async {
-      final mockClient = MockClient((request) async {
-        expect(request.method, 'POST');
-        expect(request.url.path, '/posts');
-        expect(request.headers['content-type'], contains('application/json'));
-        final sent = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(sent['userId'], 1);
-        expect(sent['title'], 'Catatan Baru');
-        expect(sent['body'], 'Halo dari Flutter');
-        return http.Response(
-          jsonEncode({
-            'id': 101,
-            'userId': 1,
-            'title': sent['title'],
-            'body': sent['body'],
-          }),
-          201,
-        );
-      });
-
-      final api = ApiService(client: mockClient, useBackgroundIsolate: false);
-      final created = await api.createPost(
-        title: 'Catatan Baru',
-        body: 'Halo dari Flutter',
+      final api = ApiService(
+        client: mockClient,
+        apiKey: 'invalid-key',
+        useBackgroundIsolate: false,
       );
 
-      expect(created.id, 101);
-      expect(created.title, 'Catatan Baru');
-      expect(api.logs.first.statusCode, 201);
+      await expectLater(
+        api.fetchProvinces(),
+        throwsA(
+          isA<ApiException>()
+              .having((error) => error.statusCode, 'statusCode', 401)
+              .having((error) => error.message, 'message', contains('API key')),
+        ),
+      );
+      expect(api.logs.single.isError, isTrue);
     });
 
-    test('updatePost sends PUT request and returns updated Post', () async {
-      final mockClient = MockClient((request) async {
-        expect(request.method, 'PUT');
-        expect(request.url.path, '/posts/5');
-        final sent = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(sent['id'], 5);
-        expect(sent['title'], 'Updated');
-        expect(sent['body'], 'New body');
-        return http.Response(request.body, 200);
-      });
+    test('fetchProvinces reports an invalid data envelope', () async {
+      final api = ApiService(
+        client: MockClient(
+          (_) async => http.Response(jsonEncode({'items': []}), 200),
+        ),
+        apiKey: 'test-api-key',
+        useBackgroundIsolate: false,
+      );
 
-      final api = ApiService(client: mockClient, useBackgroundIsolate: false);
-      const target = Post(id: 5, userId: 1, title: 'Updated', body: 'New body');
-      final updated = await api.updatePost(target);
-
-      expect(updated, equals(target));
-      expect(api.logs.first.method, 'PUT');
-    });
-
-    test('deletePost succeeds on HTTP 204 with no response body', () async {
-      final mockClient = MockClient((request) async {
-        expect(request.method, 'DELETE');
-        expect(request.url.path, '/posts/5');
-        return http.Response('', 204);
-      });
-
-      final api = ApiService(client: mockClient, useBackgroundIsolate: false);
-      await api.deletePost(5);
-
-      expect(api.logs.first.method, 'DELETE');
-      expect(api.logs.first.statusCode, 204);
+      await expectLater(api.fetchProvinces(), throwsA(isA<ApiException>()));
     });
   });
 }
