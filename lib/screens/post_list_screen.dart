@@ -225,7 +225,7 @@ class _PostListScreenState extends State<PostListScreen> {
       setState(() {
         _posts.removeWhere((p) => p.id == post.id);
       });
-      _showSnack('DELETE /posts/${post.id} berhasil (200 OK)');
+      _showSnack('DELETE /posts/${post.id} berhasil');
     } catch (e) {
       _showSnack(e.toString(), isError: true);
     } finally {
